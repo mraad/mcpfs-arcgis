@@ -43,6 +43,6 @@ Two runs gave identical numbers.
 ## Limits
 
 - **Small, hand-written ground truth.** I wrote the 42 tasks after seeing the tool names. I tried to use user language rather than description wording, but bias is possible in either direction.
-- **No model in the loop.** Both papers measure which tool the *model* chooses. This measures only whether retrieval puts the right tool in front of it. The model benchmark is the next step in `tasks/todo.md`.
+- **No model in the loop.** Both papers measure which tool the *model* chooses. This measures only whether retrieval puts the right tool in front of it. A model benchmark is the planned next step.
 - **One small embedding model.** MCP-Zero used OpenAI `text-embedding-3-large`. A larger local model may do better.
 - **One catalog.** 187 tools is far below the thousands in both papers' stress tests.
