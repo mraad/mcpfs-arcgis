@@ -41,6 +41,8 @@ const SKILLS: &str = "io.modelcontextprotocol/skills";
 const WATCH_DEBOUNCE: Duration = Duration::from_millis(250);
 const WATCH_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+// Tool calls can run long (routing, geoprocessing); cancelling early may repeat remote writes on retry.
+const TOOL_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_MIME_XATTR_BYTES: usize = 64 * 1024;
 pub(crate) const TIMEOUT: Duration = Duration::from_secs(120);
 pub(crate) type Client = Peer<RoleClient>;
@@ -799,8 +801,7 @@ pub(crate) async fn call(
 ) -> Result<ToolOutput> {
     let params = CallToolRequestParams::new(name.to_owned()).with_arguments(args);
     let message = ClientRequest::CallToolRequest(CallToolRequest::new(params));
-    let ServerResult::CallToolResult(result) = request(client, message, REQUEST_TIMEOUT).await?
-    else {
+    let ServerResult::CallToolResult(result) = request(client, message, TOOL_TIMEOUT).await? else {
         return Err(ServiceError::UnexpectedResponse.into());
     };
     tokio::task::spawn_blocking(move || {
@@ -981,13 +982,16 @@ mod tests {
                 .unwrap();
             let client = service.peer();
             let stalled = timeout(Duration::from_secs(10), lines.next_line());
-            let (result, marker) = tokio::join!(call(client, "do_stuff", Map::new()), stalled);
+            let stall = ClientRequest::CallToolRequest(CallToolRequest::new(
+                CallToolRequestParams::new("do_stuff"),
+            ));
+            let (result, marker) = tokio::join!(request(client, stall, REQUEST_TIMEOUT), stalled);
             assert_eq!(marker.unwrap().unwrap().as_deref(), Some("stalled"));
             let Err(error) = result else {
                 panic!("expected the tool call to time out");
             };
             assert!(
-                matches!(error.downcast_ref::<ServiceError>(), Some(ServiceError::Timeout { timeout }) if *timeout == REQUEST_TIMEOUT)
+                matches!(error, ServiceError::Timeout { timeout } if timeout == REQUEST_TIMEOUT)
             );
 
             // The fixture is still holding the first POST before its headers.

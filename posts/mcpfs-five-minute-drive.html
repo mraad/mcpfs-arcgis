@@ -1,0 +1,100 @@
+<p>I wanted to see how much of an ArcGIS workflow I could run from a shell. I picked a familiar Network Analyst problem. Start at 380 New York Street, Redlands, California 92373, the Esri campus address. Find the area a driver can reach in five minutes. Then open that area in a web map.</p>
+
+<p>A drive-time polygon can contain hundreds of coordinates. I need those coordinates to measure the area and draw the map. In the chat, I want the area and a link I can open.</p>
+
+<h2>Run an MCP tool as a file</h2>
+
+<p><code>arcctl</code> exposes ArcGIS operations through the Model Context Protocol (MCP). With <code>mcpfs</code>, a Linux FUSE mount presents those tools as executable files. A script can call a tool by running its file. It can pass JSON on standard input and read JSON on standard output.</p>
+
+<figure><img src="https://mermaid.ink/img/pako:eJwdzksKwyAUheGtXBw3G-ig0KRPSCE06chmIHqL0qigJk2J2XutcIbfgX8h3AokWyCvwX64ZC5AfX8agD1tvkFaA2lBIkjrQw9FsYvC8jc6wBl5hJLWyowznB7tEbQdTej_7zLLW9WAnZL1QSgboaLMcR6GTKpMLl3XtBEOdO_4-dqCRzcpjj4RsgGi0WmmRApcSKrQOdXgGBwbyLr-APLdP68?type=png" width="560" alt="Python invokes files in a Linux FUSE mount. mcpfs calls arcctl over MCP, and arcctl calls ArcGIS over HTTPS."><figcaption>The mount runs inside Linux. Python can stay on the host.</figcaption></figure>
+
+<p>I used Docker on the Mac because the mount needs Linux and access to <code>/dev/fuse</code>. Inside Linux, mcpfs starts arcctl and talks to it over standard input and standard output. arcctl uses a saved ArcGIS user login. The script can then call a mounted tool with an ordinary process invocation. <a href="https://github.com/openai/mcpfs">mcpfs source</a> · <a href="https://github.com/EsriPS/arcctl">arcctl source</a></p>
+
+<h2>From a street address to a web map</h2>
+
+<ol>
+<li>Geocode the campus address with <code>bulk_geocode</code>.</li>
+<li>Check that the returned address matches the input.</li>
+<li>Pass the longitude and latitude to <code>service_areas</code> with a five-minute break and the <code>Driving Time</code> mode.</li>
+<li>Measure the polygon on the WGS 84 ellipsoid with <code>pyproj.Geod</code>.</li>
+<li>Build a Web Map document with the start point and the polygon.</li>
+<li>Save the document as a private item through the ArcGIS portal API.</li>
+<li>Read the saved item data to verify both layers.</li>
+</ol>
+
+<p>The routing service follows the road network. The five minutes describe travel time from the start point. For the area calculation, the script sums the signed areas of the polygon rings so that holes subtract from the total. It converts square meters to square kilometers after the sum.</p>
+
+<figure><img src="https://mermaid.ink/img/pako:eJw10M1uwjAMB_BXsXIeL8ABiVJATGKr1N0CB5N6a7QmqVwDQpR3JwnlFFn56e-PuzKhITUH9duFq2mRBX7KgwdY6i2F9MlHmM0WYxWsF_isv79GKHRNfLGGAJnwmHgxoe72F_zEVrq6SRvLnoOhYchwlWHMbmiwBhzhcGZy5GWEUi_feS-2x37KWuuK7QWF4EoncNhnVSYFG123IQ7O1KfHeoiLSAbrHLMTctBZ_z_C5uDVByhH7NA2cfG7kja2TyfwdBbGTj0eT74ZXF0?type=png" width="500" alt="The geocoded point feeds routing. Python measures the resulting polygon and sends the map to the portal. Chat receives a short report."><figcaption>The point and polygon move through the workflow as JSON.</figcaption></figure>
+
+<h2>The Redlands result</h2>
+
+<p>ArcGIS matched 380 New York St, Redlands, California, 92373 with a score of 100 out of 100. The routing service returned one five-minute Driving Time polygon. Its geodesic area was <strong>9.06 km² (3.50 mi²)</strong>. The script saved a private web map with the start point and the polygon. It read the item back and found both layers.</p>
+
+<p>The number applies to the road network and travel mode on the day of the run. I supplied no departure time, so the solve does not model traffic.</p>
+
+<h2>A small batch</h2>
+
+<p>Then I ran the same script for two more public Esri offices. The script takes the street, city, state, and postal code as arguments. Each run geocodes one address, solves one drive time, saves one private map, and prints one row.</p>
+
+<table>
+<thead><tr><th>Start point</th><th>Match score</th><th>Five-minute area</th></tr></thead>
+<tbody>
+<tr><td>380 New York St, Redlands, CA 92373</td><td>100</td><td>9.06 km² (3.50 mi²)</td></tr>
+<tr><td>1325 Morris Dr, Chesterbrook, PA 19087</td><td>100</td><td>8.07 km² (3.12 mi²)</td></tr>
+<tr><td>3325 Springbank Ln, Charlotte, NC 28226</td><td>100</td><td>2.81 km² (1.09 mi²)</td></tr>
+</tbody>
+</table>
+
+<p>The read-back check passed for all three maps. The areas differ by more than a factor of three. Five minutes reaches much farther from some addresses than from others. I did not look into why.</p>
+
+<h2>Keep the coordinates in the process</h2>
+
+<p>Here is the part I like. Python can use the mounted tool as part of a local pipeline.</p>
+
+<pre><code>command = [
+    "docker", "exec", "-i", "mcpfs-map",
+    "/mnt/arcctl/tools/service_areas", "-",
+]
+result = subprocess.run(
+    command,
+    input=json.dumps(fields),
+    capture_output=True,
+    text=True,
+    check=True,
+)
+polygon_data = json.loads(result.stdout)
+</code></pre>
+
+<p>The final dash tells the tool to read its arguments from standard input. <code>capture_output=True</code> keeps the response in Python. The script reads the polygon, measures it, and sends it to the portal in the web map document. The chat gets the match status, the area, and the item link.</p>
+
+<p>The filesystem gives me a convenient way to call the tool. The script controls what reaches the model. If I print the whole response into the chat, every coordinate comes along.</p>
+
+<h3>Where the polygon went</h3>
+
+<p>For the Redlands run, the model never saw a coordinate. It saw two lines: the item link and this summary.</p>
+
+<pre><code>380 New York St, Redlands, California, 92373 | score 100 | 9.06 km² | 3.50 mi²</code></pre>
+
+<p>The polygon took this path:</p>
+
+<ol>
+<li>The ArcGIS routing service sent it to arcctl over HTTPS, inside the container.</li>
+<li>arcctl passed it to mcpfs over MCP on standard input and output. It came out as the output of the mounted <code>service_areas</code> file.</li>
+<li>The <code>docker exec</code> pipe carried it into Python's memory on the Mac. The script never wrote it to disk.</li>
+<li>Python measured it with pyproj and built the web map document.</li>
+<li>The document went to the ArcGIS portal over HTTPS. The script read it back and compared it in memory without printing it.</li>
+</ol>
+
+<p>So the geometry did not stay on the filesystem. It moved through a pipe, process memory, and two network connections. The mount did not keep it out of the chat. The script did, by choosing what to print. If I had run the tool file in the chat's shell, or printed <code>result.stdout</code>, every coordinate would have entered the model's context.</p>
+
+<h2>What I learned</h2>
+
+<p>The mount gave me a simple way to call ArcGIS from a script. Capturing standard output gave me control over what entered the chat. I could use every coordinate to build the map and report the result in one line.</p>
+
+<p>Saving the map also gave me a check that the area alone could never give me. I could read the item back and confirm that it contained both layers. The Redlands run passed that check.</p>
+
+<h2>To-do list</h2>
+
+<ul>
+<li>Inspect the address point and polygon in ArcGIS Map Viewer.</li>
+</ul>
