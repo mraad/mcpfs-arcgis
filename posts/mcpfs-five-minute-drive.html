@@ -87,14 +87,27 @@ polygon_data = json.loads(result.stdout)
 
 <p>So the geometry did not stay on the filesystem. It moved through a pipe, process memory, and two network connections. The mount did not keep it out of the chat. The script did, by choosing what to print. If I had run the tool file in the chat's shell, or printed <code>result.stdout</code>, every coordinate would have entered the model's context.</p>
 
+<h2>Two servers in one mount</h2>
+
+<p>mcpfs can mount more than one MCP server at a time. I added a small test server next to arcctl. It has a <code>polygon_area</code> tool and a <code>portal_info</code> tool. arcctl also has a <code>portal_info</code> tool. The merged <code>tools/</code> folder showed them as <code>arc:portal_info</code> and <code>dummy:portal_info</code>. Each name went to the correct server.</p>
+
+<p>Then I ran the Redlands drive time again and piped the result from one server to the other. The arcctl geocoder fed the arcctl routing tool. <code>jq</code> took the polygon rings out of the 6,108-byte response. The test server's <code>polygon_area</code> measured them.</p>
+
+<table>
+<thead><tr><th>Measurement</th><th>Five-minute area</th></tr></thead>
+<tbody>
+<tr><td>Test server <code>polygon_area</code></td><td>9.0621 km²</td></tr>
+<tr><td>pyproj on the same polygon</td><td>9.0596 km²</td></tr>
+<tr><td>Earlier script run</td><td>9.06 km²</td></tr>
+</tbody>
+</table>
+
+<p>The two measurements differ by 0.03%. No coordinate was printed. The pipe moved the polygon between two servers that know nothing about each other.</p>
+
+<p>The first multi-server test also found a problem. A server that took 10 seconds or more to start made the whole mount fail. The cause was in the Rust MCP library, and its maintainers had already fixed it. I moved to the fixed version. Servers that take 12 or 30 seconds to start now mount normally.</p>
+
 <h2>What I learned</h2>
 
 <p>The mount gave me a simple way to call ArcGIS from a script. Capturing standard output gave me control over what entered the chat. I could use every coordinate to build the map and report the result in one line.</p>
 
 <p>Saving the map also gave me a check that the area alone could never give me. I could read the item back and confirm that it contained both layers. The Redlands run passed that check.</p>
-
-<h2>To-do list</h2>
-
-<ul>
-<li>Inspect the address point and polygon in ArcGIS Map Viewer.</li>
-</ul>
