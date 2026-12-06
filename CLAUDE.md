@@ -39,5 +39,5 @@ Flow for a tool call: script parses options in Bash → helper builds JSON → i
 
 - `tests/mcp_server.py` is the single Python fixture MCP server used by Rust tests and examples; extend it when a test needs new server behavior. `fusefs/tests/mounted.py` runs assertions against a live mount.
 - Unit tests live in sibling `tests.rs` modules (e.g. `vfs/src/tool/tests.rs`, `vfs/src/cache/tests.rs`) or inline `mod tests`.
-- `rmcp` is pinned to an exact version (`=3.6.0`) in the workspace `Cargo.toml`; always build with `--locked`.
+- `rmcp` is pinned to an exact version (`=3.12.1`; upstream shipped `=3.6.0`, bumped 2026-12-06 to fix a slow-start handshake failure) in the workspace `Cargo.toml`; always build with `--locked`.
 - `docs/overview.md`, `examples/arcctl-drive-time/`, and `posts/` are user additions (arcctl/ArcGIS demo, blog post) on top of the upstream release; they are documentation, not code paths.

@@ -118,7 +118,7 @@ mcpfs-fusefs mount /tmp/mcp \
 
 | Gap | Effect | Source |
 | --- | --- | --- |
-| **Startup coupling** | "A slow or faulty server can delay startup for every server on the same mount." | README |
+| **Startup coupling** | "A slow or faulty server can delay startup for every server on the same mount." Measured in Stage A on 2026-12-06: a stdio server that takes 10 s or more to answer its first request **fails the whole mount** (`conflict initialized response id: expected 1, got 0`). rmcp 3.6.0 gives its `server/discover` probe 10 s, then sends `initialize` on the same pipe and rejects the late reply. Delays of 3 s and 7 s only delayed the mount. rmcp 3.12.0 fixed this (PR #1436); with the pin at 3.12.1, 12 s and 30 s delays mount normally. | README; Stage A test |
 | **Tool-call timeout** | Upstream gives each `tools/call` a fixed 5-second deadline through rmcp's per-request timeout. This repository raised it to 120 seconds on 2026-12-06 (`TOOL_TIMEOUT` in `vfs/src/mcp.rs`). Resource reads keep 5 seconds. "A timed-out tool may already have changed remote state." This report did not check whether rmcp resets that deadline on progress notifications. Long ArcGIS operations should use arcctl's job tools, such as `service_areas_job` with `na_job_status` and `na_job_results`, or `check_gp_job_status` and `get_gp_job_results` for geoprocessing. | README, Invocation ABI; source code |
 | **Static catalog** | Discovery runs once. Remount to see new tools or changed schemas. | README |
 | **No policy layer** | No allowlist, per-tool approval, audit, or rate limit. Any process that can run a tool "can act with the backend's MCP credentials." | README |
@@ -180,6 +180,7 @@ arcctl itself already combines 17 routers into one server: arcgis, arcgis-publis
 
 ## 8. Suggested next experiments
 
+0. **Done, 2026-12-06: Stage A** (dummy and fixture servers, no credentials). The merged view, `search`, a cross-server pipe, the 120-second tool limit, and failure isolation all behaved as documented. The 10-second startup failure above is the one surprise.
 1. **Mount arcctl beside a second server** (for example the public OpenAI docs server) in the existing container. Check the merged `tools/` view, collision prefixes, and `search` across both.
 2. **Run the drive-time workflow through `arcctl tool call` on the Mac.** Compare the wall time and the output of the mcpfs run.
 3. **Try the virtio-fs mode** with the ArcGIS session on the host and an agent in a QEMU guest. This tests the main security claim.

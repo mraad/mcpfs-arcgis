@@ -33,6 +33,14 @@ mcpfs gave the script executable tool files. The script captured standard output
 - **A Five-Minute Drive Through an MCP Filesystem** was saved as a Blogger draft with labels **ArcGIS**, **MCP**, and **Python**. Earlier writing samples guided the voice. The post uses direct sentences, single-action steps, and two diagrams. [Local Blogger source](posts/mcpfs-five-minute-drive.html)
 - The Blogger draft uses the public Esri campus at **380 New York Street, Redlands, California 92373**. It presents Redlands as a worked example. The draft excludes the earlier street address, credentials, and private map link. Blogger confirmed that the lessons and to-do sections were saved and the post retained draft status.
 
+## Multi-server Stage A (2026-12-06)
+
+The dummy server and the fixture server were mounted together, with no ArcGIS login. The merged `tools/` view, `search`, a pipe from one server's tool into the other's, the 120-second tool limit, and failure isolation all worked as documented. One surprise: a stdio server that takes 10 seconds or more to answer its first request makes the whole mount fail, because of how rmcp 3.6.0 falls back between handshakes. rmcp 3.12.0 fixed this upstream (PR #1436). After the pin moved to 3.12.1, 12-second and 30-second startups mounted normally. Details are in `docs/mcp-composition-report.md`.
+
+## Multi-server Stage B (2026-12-06)
+
+arcctl and the dummy server were mounted together. Both have a `portal_info` tool, and the merged view showed them as `tools/arc:portal_info` and `tools/dummy:portal_info`. A Redlands five-minute drive time from arcctl was piped straight into the dummy server's `polygon_area`, which measured 9.0621 km². pyproj on the same polygon gave 9.0596 km², and the earlier `run.py` result was 9.06 km². The Linux arcctl tarball used was older (v0.26.0, 151 tools) than the Mac binary (v0.30.0, 184 tools). The `../arcctl/dist` archives were then rebuilt at v0.30.0, and the Linux binary now lists the same 184 tools.
+
 ## Lesson learned
 
 Capturing a mounted tool’s output gives the script control over what enters the conversation. The full geometry stays available for measurement and mapping. Reading the saved web map back also checks something the area calculation cannot check by itself. It confirms that the portal stored both layers.
